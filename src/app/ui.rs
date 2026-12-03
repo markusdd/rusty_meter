@@ -811,25 +811,16 @@ impl super::MyApp {
                         #[cfg(not(target_arch = "wasm32"))]
                         super::ConnectionType::UniTUt71Ble => {
                             ui.label("Adapter:");
-                            let selected = self
-                                .ut71_ble_devices
-                                .iter()
-                                .find(|(addr, _)| addr == &self.ut71_ble_address)
-                                .map(|(_, label)| label.clone())
-                                .unwrap_or_else(|| {
-                                    if self.ut71_ble_scan_rx.is_some() {
-                                        "Scanning…".to_owned()
-                                    } else {
-                                        "No adapter found".to_owned()
-                                    }
-                                });
                             egui::ComboBox::from_id_salt("ut71_ble")
-                                .selected_text(selected)
-                                .width(220.0)
+                                .selected_text(self.ut71_ble_combo_label())
+                                .width(260.0)
                                 .show_ui(ui, |ui| {
                                     for (addr, label) in &self.ut71_ble_devices {
                                         if ui
-                                            .selectable_label(addr == &self.ut71_ble_address, label)
+                                            .selectable_label(
+                                                addr.eq_ignore_ascii_case(&self.ut71_ble_address),
+                                                label,
+                                            )
                                             .clicked()
                                         {
                                             self.ut71_ble_address = addr.clone();
@@ -837,7 +828,6 @@ impl super::MyApp {
                                     }
                                 });
                             if ui.button("Scan").clicked() {
-                                self.ut71_ble_devices.clear();
                                 self.ut71_ble_scanned = true;
                                 self.start_ut71_ble_scan();
                             }

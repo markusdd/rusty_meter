@@ -1,10 +1,28 @@
 //! Scan and stream the UT-D07A. The frame decoder stays in `ut71x`.
 
 impl super::MyApp {
+    pub(super) fn ut71_ble_combo_label(&self) -> String {
+        if let Some((_, label)) = self
+            .ut71_ble_devices
+            .iter()
+            .find(|(addr, _)| addr.eq_ignore_ascii_case(&self.ut71_ble_address))
+        {
+            return label.clone();
+        }
+        if self.ut71_ble_scan_rx.is_some() {
+            return "Scanning…".to_owned();
+        }
+        if self.ut71_ble_devices.is_empty() {
+            return "No adapter found".to_owned();
+        }
+        format!("Choose adapter ({} found)", self.ut71_ble_devices.len())
+    }
+
     pub(super) fn start_ut71_ble_scan(&mut self) {
         if self.ut71_ble_scan_rx.is_some() {
             return;
         }
+        self.ut71_ble_devices.clear();
         let (tx, rx) = std::sync::mpsc::channel();
         self.ut71_ble_scan_rx = Some(rx);
         tokio::spawn(async move {
@@ -26,20 +44,24 @@ impl super::MyApp {
         }
         if let Some(rx) = &self.ut71_ble_scan_rx {
             match rx.try_recv() {
-                Ok(Ok(devices)) => {
+                Ok(Ok(scan)) => {
                     self.ut71_ble_scan_rx = None;
-                    let saved = self.ut71_ble_address.clone();
-                    self.ut71_ble_devices = devices;
-                    if !saved.is_empty()
-                        && self
-                            .ut71_ble_devices
-                            .iter()
-                            .any(|(addr, _)| addr.eq_ignore_ascii_case(&saved))
-                    {
-                        self.ut71_ble_address = saved;
-                    } else if self.ut71_ble_devices.len() == 1 {
-                        self.ut71_ble_address = self.ut71_ble_devices[0].0.clone();
+                    if self.connection_state == super::ConnectionState::Disconnected {
+                        self.connection_error = None;
                     }
+                    let saved = self.ut71_ble_address.clone();
+                    let matched_id = scan
+                        .matched
+                        .then(|| scan.devices.first().map(|(addr, _)| addr.clone()))
+                        .flatten();
+                    self.ut71_ble_address = scan
+                        .devices
+                        .iter()
+                        .find(|(addr, _)| addr.eq_ignore_ascii_case(&saved))
+                        .map(|(addr, _)| addr.clone())
+                        .or(matched_id)
+                        .unwrap_or_default();
+                    self.ut71_ble_devices = scan.devices;
                 }
                 Ok(Err(err)) => {
                     self.ut71_ble_scan_rx = None;

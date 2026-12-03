@@ -168,7 +168,7 @@ impl Default for ModeDisplaySettings {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type Ut71ScanRx = std::sync::mpsc::Receiver<Result<Vec<(String, String)>, String>>;
+type Ut71ScanRx = std::sync::mpsc::Receiver<Result<crate::ut71_ble::Ut71Scan, String>>;
 
 /// We derive Deserialize/Serialize so we can persist app state on shutdown.
 #[derive(Serialize, Deserialize)]
